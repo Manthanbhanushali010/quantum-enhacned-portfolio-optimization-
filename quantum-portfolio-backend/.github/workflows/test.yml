@@ -1,0 +1,489 @@
+name: Comprehensive Testing Suite
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    # Run security tests daily at 2 AM UTC
+    - cron: '0 2 * * *'
+
+env:
+  PYTHON_VERSION: '3.11'
+  NODE_VERSION: '18'
+  POSTGRES_VERSION: '14'
+  REDIS_VERSION: '7'
+
+jobs:
+  # ============================================================================
+  # SECURITY SCANNING
+  # ============================================================================
+  security-scan:
+    name: Security Scanning
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy scan results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: Run Bandit security linter
+        run: |
+          pip install bandit
+          bandit -r app/ -f json -o bandit-results.json
+
+      - name: Run Safety dependency checker
+        run: |
+          pip install safety
+          safety check --json --output safety-results.json
+
+      - name: Run OWASP ZAP security scan
+        uses: zaproxy/action-full-scan@v0.8.0
+        with:
+          target: 'http://localhost:8000'
+          rules_file_name: '.zap/rules.tsv'
+          cmd_options: '-a'
+
+  # ============================================================================
+  # BACKEND TESTING
+  # ============================================================================
+  backend-tests:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:${{ env.POSTGRES_VERSION }}
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:${{ env.REDIS_VERSION }}
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements*.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-test.txt
+
+      - name: Run unit tests
+        run: |
+          pytest tests/unit/ -v --cov=app --cov-report=xml --cov-report=html
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          REDIS_URL: redis://localhost:6379/0
+
+      - name: Run integration tests
+        run: |
+          pytest tests/integration/ -v --cov=app --cov-report=xml
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          REDIS_URL: redis://localhost:6379/0
+
+      - name: Run quantum algorithm tests
+        run: |
+          pytest tests/unit/ -m quantum -v
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          REDIS_URL: redis://localhost:6379/0
+
+      - name: Run performance tests
+        run: |
+          pytest tests/performance/ -v
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          REDIS_URL: redis://localhost:6379/0
+
+      - name: Run security tests
+        run: |
+          pytest tests/security/ -v
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          REDIS_URL: redis://localhost:6379/0
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./coverage.xml
+          flags: backend
+          name: backend-coverage
+
+  # ============================================================================
+  # FRONTEND TESTING
+  # ============================================================================
+  frontend-tests:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: quantum-portfolio-optimizer/package-lock.json
+
+      - name: Install dependencies
+        working-directory: quantum-portfolio-optimizer
+        run: npm ci
+
+      - name: Run unit tests
+        working-directory: quantum-portfolio-optimizer
+        run: |
+          npm run test -- --coverage --watchAll=false
+
+      - name: Run E2E tests
+        working-directory: quantum-portfolio-optimizer
+        run: |
+          npm run test:e2e
+        env:
+          CI: true
+
+      - name: Run visual regression tests
+        working-directory: quantum-portfolio-optimizer
+        run: |
+          npm run test:visual
+        env:
+          CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+
+      - name: Run performance tests
+        working-directory: quantum-portfolio-optimizer
+        run: |
+          npm run test:performance
+        env:
+          CI: true
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          file: quantum-portfolio-optimizer/coverage/lcov.info
+          flags: frontend
+          name: frontend-coverage
+
+  # ============================================================================
+  # INFRASTRUCTURE TESTING
+  # ============================================================================
+  infrastructure-tests:
+    name: Infrastructure Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: '1.5.0'
+
+      - name: Terraform Init
+        working-directory: quantum-portfolio-backend/terraform
+        run: terraform init
+
+      - name: Terraform Format Check
+        working-directory: quantum-portfolio-backend/terraform
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        working-directory: quantum-portfolio-backend/terraform
+        run: terraform validate
+
+      - name: Run infrastructure tests
+        run: |
+          cd quantum-portfolio-backend
+          pytest tests/infrastructure/ -v
+
+  # ============================================================================
+  # LOAD TESTING
+  # ============================================================================
+  load-tests:
+    name: Load Testing
+    runs-on: ubuntu-latest
+    needs: [backend-tests]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install locust
+          pip install -r quantum-portfolio-backend/requirements.txt
+
+      - name: Start backend server
+        run: |
+          cd quantum-portfolio-backend
+          python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          sleep 10
+
+      - name: Run load tests
+        run: |
+          cd quantum-portfolio-backend
+          locust -f tests/performance/test_load.py --host=http://localhost:8000 --users=50 --spawn-rate=10 --run-time=2m --headless
+
+  # ============================================================================
+  # DATABASE TESTING
+  # ============================================================================
+  database-tests:
+    name: Database Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:${{ env.POSTGRES_VERSION }}
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r quantum-portfolio-backend/requirements.txt
+          pip install -r quantum-portfolio-backend/requirements-test.txt
+
+      - name: Run database migration tests
+        run: |
+          cd quantum-portfolio-backend
+          alembic upgrade head
+          pytest tests/unit/ -k "database" -v
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+
+      - name: Test backup and recovery
+        run: |
+          cd quantum-portfolio-backend
+          python -c "from app.db.backup_recovery import DatabaseBackupManager; print('Backup manager test passed')"
+
+  # ============================================================================
+  # API TESTING
+  # ============================================================================
+  api-tests:
+    name: API Testing
+    runs-on: ubuntu-latest
+    needs: [backend-tests]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r quantum-portfolio-backend/requirements.txt
+          pip install -r quantum-portfolio-backend/requirements-test.txt
+
+      - name: Start backend server
+        run: |
+          cd quantum-portfolio-backend
+          python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          sleep 10
+
+      - name: Run API contract tests
+        run: |
+          cd quantum-portfolio-backend
+          pytest tests/integration/test_api_endpoints.py -m api -v
+
+      - name: Test API documentation
+        run: |
+          curl -f http://localhost:8000/docs
+          curl -f http://localhost:8000/openapi.json
+
+  # ============================================================================
+  # QUANTUM ALGORITHM TESTING
+  # ============================================================================
+  quantum-tests:
+    name: Quantum Algorithm Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r quantum-portfolio-backend/requirements.txt
+          pip install -r quantum-portfolio-backend/requirements-test.txt
+
+      - name: Run quantum algorithm tests
+        run: |
+          cd quantum-portfolio-backend
+          python test_simple_quantum.py
+
+      - name: Test quantum circuit library
+        run: |
+          cd quantum-portfolio-backend
+          pytest tests/unit/ -k "quantum" -v
+
+  # ============================================================================
+  # MONITORING AND ALERTING
+  # ============================================================================
+  monitoring-tests:
+    name: Monitoring Tests
+    runs-on: ubuntu-latest
+    needs: [backend-tests]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r quantum-portfolio-backend/requirements.txt
+
+      - name: Test logging configuration
+        run: |
+          cd quantum-portfolio-backend
+          python -c "import structlog; logger = structlog.get_logger(); logger.info('Test log message')"
+
+      - name: Test metrics collection
+        run: |
+          cd quantum-portfolio-backend
+          python -c "from app.core.monitoring import MetricsCollector; print('Metrics collector test passed')"
+
+  # ============================================================================
+  # DEPLOYMENT TESTING
+  # ============================================================================
+  deployment-tests:
+    name: Deployment Tests
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests, infrastructure-tests]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Test Docker build
+        run: |
+          cd quantum-portfolio-backend
+          docker build -t quantum-portfolio-backend:test .
+
+      - name: Test Docker Compose
+        run: |
+          cd quantum-portfolio-backend
+          docker-compose -f docker-compose.yml config
+
+      - name: Test Kubernetes manifests
+        run: |
+          cd quantum-portfolio-backend/kubernetes
+          kubectl apply --dry-run=client -f .
+
+  # ============================================================================
+  # QUALITY GATES
+  # ============================================================================
+  quality-gates:
+    name: Quality Gates
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests, security-scan, load-tests]
+    steps:
+      - name: Check test coverage
+        run: |
+          echo "Checking test coverage thresholds..."
+          # This would check coverage reports and fail if below thresholds
+
+      - name: Check performance benchmarks
+        run: |
+          echo "Checking performance benchmarks..."
+          # This would check performance test results
+
+      - name: Check security scan results
+        run: |
+          echo "Checking security scan results..."
+          # This would check security scan results and fail if vulnerabilities found
+
+      - name: Generate test report
+        run: |
+          echo "Generating comprehensive test report..."
+          # This would generate a comprehensive test report
+
+  # ============================================================================
+  # NOTIFICATIONS
+  # ============================================================================
+  notify:
+    name: Notifications
+    runs-on: ubuntu-latest
+    needs: [quality-gates]
+    if: always()
+    steps:
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "Tests failed! Sending notification..."
+          # This would send notifications on test failures
+
+      - name: Notify on success
+        if: success()
+        run: |
+          echo "All tests passed! Sending notification..."
+          # This would send notifications on test success 

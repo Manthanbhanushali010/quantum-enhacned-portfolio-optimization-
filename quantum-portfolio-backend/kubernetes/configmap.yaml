@@ -1,0 +1,747 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: quantum-portfolio-config
+  namespace: quantum-portfolio
+  labels:
+    app: quantum-portfolio-backend
+    environment: production
+data:
+  # Application Configuration
+  APP_NAME: "Quantum Portfolio Optimization"
+  APP_VERSION: "1.0.0"
+  ENVIRONMENT: "production"
+  
+  # Database Configuration
+  DATABASE_HOST: "quantum-portfolio-cluster-rds-main.cluster-xyz.us-west-2.rds.amazonaws.com"
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: "quantum_portfolio"
+  DATABASE_SSL_MODE: "require"
+  
+  # Redis Configuration
+  REDIS_HOST: "quantum-portfolio-cluster-redis.xyz.cache.amazonaws.com"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  REDIS_SSL: "true"
+  
+  # API Configuration
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  API_WORKERS: "4"
+  API_RELOAD: "false"
+  
+  # Security Configuration
+  CORS_ORIGINS: "https://quantumportfolio.com,https://www.quantumportfolio.com"
+  CORS_METHODS: "GET,POST,PUT,DELETE,OPTIONS"
+  CORS_HEADERS: "Content-Type,Authorization,X-Requested-With"
+  
+  # Quantum Computing Configuration
+  QUANTUM_BACKEND: "aer_simulator"
+  QUANTUM_SHOTS: "1000"
+  QUANTUM_MAX_QUBITS: "32"
+  
+  # Market Data Configuration
+  MARKET_DATA_PROVIDER: "yahoo_finance"
+  MARKET_DATA_CACHE_TTL: "300"
+  MARKET_DATA_UPDATE_INTERVAL: "60"
+  
+  # Logging Configuration
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"
+  LOG_FILE: "/var/log/quantum-portfolio/app.log"
+  
+  # Monitoring Configuration
+  METRICS_ENABLED: "true"
+  HEALTH_CHECK_ENABLED: "true"
+  PROFILING_ENABLED: "false"
+  
+  # Backup Configuration
+  BACKUP_ENABLED: "true"
+  BACKUP_RETENTION_DAYS: "30"
+  BACKUP_SCHEDULE: "0 2 * * *"
+  
+  # Performance Configuration
+  CONNECTION_POOL_SIZE: "20"
+  MAX_CONNECTIONS: "100"
+  CONNECTION_TIMEOUT: "30"
+  
+  # Cache Configuration
+  CACHE_TTL_MARKET_DATA: "300"
+  CACHE_TTL_QUANTUM_RESULTS: "3600"
+  CACHE_TTL_USER_SESSIONS: "86400"
+  CACHE_TTL_API_RESPONSES: "1800"
+  
+  # Rate Limiting
+  RATE_LIMIT_REQUESTS: "1000"
+  RATE_LIMIT_WINDOW: "3600"
+  
+  # Feature Flags
+  FEATURE_QUANTUM_OPTIMIZATION: "true"
+  FEATURE_ESG_SCORING: "true"
+  FEATURE_REAL_TIME_UPDATES: "true"
+  FEATURE_ADVANCED_ANALYTICS: "true"
+  
+  # External Services
+  IBM_QUANTUM_TOKEN: ""
+  ALPHA_VANTAGE_API_KEY: ""
+  YAHOO_FINANCE_ENABLED: "true"
+  
+  # Notification Configuration
+  EMAIL_ENABLED: "false"
+  SMS_ENABLED: "false"
+  SLACK_WEBHOOK_URL: ""
+  
+  # Compliance Configuration
+  AUDIT_LOGGING_ENABLED: "true"
+  DATA_RETENTION_DAYS: "2555"  # 7 years
+  GDPR_COMPLIANCE_ENABLED: "true"
+  
+  # Development/Testing Configuration
+  DEBUG_MODE: "false"
+  TESTING_MODE: "false"
+  MOCK_QUANTUM_COMPUTING: "false"
+  
+  # Kubernetes Configuration
+  POD_NAME: "$(POD_NAME)"
+  POD_NAMESPACE: "$(POD_NAMESPACE)"
+  NODE_NAME: "$(NODE_NAME)"
+  
+  # Service Discovery
+  SERVICE_NAME: "quantum-portfolio-backend"
+  SERVICE_PORT: "8000"
+  
+  # Load Balancer Configuration
+  LOAD_BALANCER_ANNOTATION: "service.beta.kubernetes.io/aws-load-balancer-type"
+  LOAD_BALANCER_TYPE: "nlb"
+  
+  # Auto Scaling Configuration
+  HPA_MIN_REPLICAS: "2"
+  HPA_MAX_REPLICAS: "10"
+  HPA_TARGET_CPU_UTILIZATION: "70"
+  HPA_TARGET_MEMORY_UTILIZATION: "80"
+  
+  # Resource Limits
+  CPU_REQUEST: "500m"
+  CPU_LIMIT: "1000m"
+  MEMORY_REQUEST: "1Gi"
+  MEMORY_LIMIT: "2Gi"
+  
+  # Storage Configuration
+  STORAGE_CLASS: "gp3"
+  STORAGE_SIZE: "10Gi"
+  
+  # Network Configuration
+  SERVICE_TYPE: "ClusterIP"
+  INGRESS_CLASS: "alb"
+  INGRESS_ANNOTATIONS: |
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-west-2:123456789012:certificate/xyz
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/healthcheck-port: '8000'
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+    alb.ingress.kubernetes.io/success-codes: '200,302'
+    alb.ingress.kubernetes.io/healthy-threshold-count: '2'
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: '2'
+    alb.ingress.kubernetes.io/timeout-seconds: '60'
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60
+    alb.ingress.kubernetes.io/tags: Environment=production,Project=quantum-portfolio
+    alb.ingress.kubernetes.io/group.name: quantum-portfolio
+    alb.ingress.kubernetes.io/group.order: '1'
+  
+  # Monitoring Configuration
+  PROMETHEUS_ENABLED: "true"
+  PROMETHEUS_PORT: "9090"
+  PROMETHEUS_PATH: "/metrics"
+  GRAFANA_ENABLED: "true"
+  GRAFANA_PORT: "3000"
+  
+  # Logging Configuration
+  ELASTICSEARCH_ENABLED: "true"
+  ELASTICSEARCH_HOST: "elasticsearch-master.logging.svc.cluster.local"
+  ELASTICSEARCH_PORT: "9200"
+  KIBANA_ENABLED: "true"
+  KIBANA_HOST: "kibana.logging.svc.cluster.local"
+  KIBANA_PORT: "5601"
+  
+  # Backup Configuration
+  S3_BACKUP_BUCKET: "quantum-portfolio-cluster-backups-production"
+  S3_DATA_BUCKET: "quantum-portfolio-cluster-data-production"
+  S3_LOGS_BUCKET: "quantum-portfolio-cluster-logs-production"
+  
+  # Disaster Recovery Configuration
+  DR_ENABLED: "true"
+  DR_REGION: "us-east-1"
+  DR_BACKUP_SCHEDULE: "0 3 * * *"
+  DR_RETENTION_DAYS: "90"
+  
+  # Security Configuration
+  POD_SECURITY_STANDARD: "restricted"
+  NETWORK_POLICY_ENABLED: "true"
+  RBAC_ENABLED: "true"
+  SECRETS_MANAGEMENT: "aws-secrets-manager"
+  
+  # Cost Optimization
+  SPOT_INSTANCES_ENABLED: "false"
+  AUTOSCALING_ENABLED: "true"
+  RESOURCE_OPTIMIZATION_ENABLED: "true"
+  
+  # Maintenance Configuration
+  MAINTENANCE_WINDOW_ENABLED: "true"
+  MAINTENANCE_WINDOW_START: "02:00"
+  MAINTENANCE_WINDOW_DURATION: "2h"
+  MAINTENANCE_TIMEZONE: "UTC"
+  
+  # Alerting Configuration
+  ALERTING_ENABLED: "true"
+  ALERT_EMAIL: "admin@quantumportfolio.com"
+  ALERT_SLACK_CHANNEL: "#quantum-portfolio-alerts"
+  ALERT_PAGERDUTY_SERVICE: "quantum-portfolio"
+  
+  # Performance Configuration
+  CONNECTION_POOLING_ENABLED: "true"
+  QUERY_CACHING_ENABLED: "true"
+  COMPRESSION_ENABLED: "true"
+  CDN_ENABLED: "true"
+  
+  # Compliance Configuration
+  SOC2_COMPLIANCE_ENABLED: "true"
+  HIPAA_COMPLIANCE_ENABLED: "false"
+  PCI_DSS_COMPLIANCE_ENABLED: "false"
+  ISO27001_COMPLIANCE_ENABLED: "true"
+  
+  # Development Configuration
+  HOT_RELOAD_ENABLED: "false"
+  DEBUGGER_ENABLED: "false"
+  PROFILING_ENABLED: "false"
+  TESTING_ENABLED: "false"
+  
+  # External Integrations
+  WEBHOOK_ENABLED: "true"
+  WEBHOOK_TIMEOUT: "30"
+  API_GATEWAY_ENABLED: "true"
+  LAMBDA_ENABLED: "true"
+  
+  # Quantum Computing Specific
+  QUANTUM_PROVIDER: "ibm"
+  QUANTUM_BACKEND_TYPE: "simulator"
+  QUANTUM_ERROR_MITIGATION: "true"
+  QUANTUM_OPTIMIZATION_LEVEL: "advanced"
+  QUANTUM_CIRCUIT_DEPTH_LIMIT: "100"
+  QUANTUM_SHOTS_PER_CIRCUIT: "1000"
+  QUANTUM_MAX_EXECUTION_TIME: "300"
+  
+  # Portfolio Optimization Specific
+  OPTIMIZATION_ALGORITHM: "quantum_annealing"
+  RISK_MODEL: "quantum_enhanced"
+  ESG_WEIGHTING_ENABLED: "true"
+  REAL_TIME_REBALANCING: "true"
+  PORTFOLIO_CONSTRAINTS: "budget,risk,esg"
+  
+  # Market Data Specific
+  MARKET_DATA_SOURCES: "yahoo_finance,alpha_vantage,quandl"
+  MARKET_DATA_FREQUENCY: "1m"
+  MARKET_DATA_HISTORY_DAYS: "252"
+  MARKET_DATA_CURRENCY: "USD"
+  
+  # User Management
+  USER_REGISTRATION_ENABLED: "true"
+  USER_VERIFICATION_REQUIRED: "true"
+  SESSION_TIMEOUT_MINUTES: "1440"
+  MAX_LOGIN_ATTEMPTS: "5"
+  
+  # API Rate Limiting
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_REQUESTS_PER_MINUTE: "100"
+  RATE_LIMIT_REQUESTS_PER_HOUR: "1000"
+  RATE_LIMIT_REQUESTS_PER_DAY: "10000"
+  
+  # Security Headers
+  SECURITY_HEADERS_ENABLED: "true"
+  HSTS_ENABLED: "true"
+  CSP_ENABLED: "true"
+  XSS_PROTECTION_ENABLED: "true"
+  
+  # SSL/TLS Configuration
+  SSL_ENABLED: "true"
+  SSL_CERTIFICATE_PATH: "/etc/ssl/certs/server.crt"
+  SSL_PRIVATE_KEY_PATH: "/etc/ssl/private/server.key"
+  SSL_CIPHERS: "ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256"
+  
+  # Database Connection Pool
+  DB_POOL_MIN_SIZE: "5"
+  DB_POOL_MAX_SIZE: "20"
+  DB_POOL_ACQUIRE_TIMEOUT: "30"
+  DB_POOL_TIMEOUT: "30"
+  
+  # Redis Connection Pool
+  REDIS_POOL_MIN_SIZE: "5"
+  REDIS_POOL_MAX_SIZE: "20"
+  REDIS_POOL_ACQUIRE_TIMEOUT: "30"
+  REDIS_POOL_TIMEOUT: "30"
+  
+  # Application Health Checks
+  HEALTH_CHECK_PATH: "/health"
+  HEALTH_CHECK_INTERVAL: "30"
+  HEALTH_CHECK_TIMEOUT: "10"
+  HEALTH_CHECK_FAILURE_THRESHOLD: "3"
+  HEALTH_CHECK_SUCCESS_THRESHOLD: "1"
+  
+  # Graceful Shutdown
+  GRACEFUL_SHUTDOWN_TIMEOUT: "30"
+  GRACEFUL_SHUTDOWN_ENABLED: "true"
+  
+  # Resource Management
+  GARBAGE_COLLECTION_ENABLED: "true"
+  MEMORY_PROFILING_ENABLED: "false"
+  CPU_PROFILING_ENABLED: "false"
+  
+  # External Service Timeouts
+  DATABASE_TIMEOUT: "30"
+  REDIS_TIMEOUT: "10"
+  HTTP_TIMEOUT: "30"
+  QUANTUM_TIMEOUT: "300"
+  
+  # Feature Toggles
+  FEATURE_QUANTUM_ML: "true"
+  FEATURE_ADVANCED_RISK_MODELS: "true"
+  FEATURE_REAL_TIME_ANALYTICS: "true"
+  FEATURE_PREDICTIVE_MODELING: "true"
+  FEATURE_ESG_INTEGRATION: "true"
+  FEATURE_CRYPTO_SUPPORT: "true"
+  FEATURE_ALTERNATIVE_INVESTMENTS: "false"
+  FEATURE_INSURANCE_LINKED_SECURITIES: "false"
+  
+  # Performance Monitoring
+  APM_ENABLED: "true"
+  APM_SERVICE_NAME: "quantum-portfolio-backend"
+  APM_ENVIRONMENT: "production"
+  APM_SERVER_URL: "https://apm.quantumportfolio.com"
+  
+  # Error Tracking
+  SENTRY_ENABLED: "true"
+  SENTRY_DSN: "https://xyz@sentry.quantumportfolio.com/123"
+  SENTRY_ENVIRONMENT: "production"
+  
+  # Business Intelligence
+  BI_ENABLED: "true"
+  BI_DASHBOARD_URL: "https://bi.quantumportfolio.com"
+  BI_DATA_WAREHOUSE_ENABLED: "true"
+  
+  # Machine Learning
+  ML_ENABLED: "true"
+  ML_MODEL_SERVING_ENABLED: "true"
+  ML_AUTO_ML_ENABLED: "false"
+  ML_FEATURE_STORE_ENABLED: "true"
+  
+  # Data Pipeline
+  DATA_PIPELINE_ENABLED: "true"
+  ETL_ENABLED: "true"
+  STREAMING_ENABLED: "true"
+  BATCH_PROCESSING_ENABLED: "true"
+  
+  # Compliance and Governance
+  DATA_GOVERNANCE_ENABLED: "true"
+  DATA_LINEAGE_ENABLED: "true"
+  DATA_CATALOG_ENABLED: "true"
+  DATA_QUALITY_MONITORING: "true"
+  
+  # Security and Access Control
+  RBAC_ENABLED: "true"
+  SSO_ENABLED: "true"
+  MFA_ENABLED: "true"
+  API_KEY_ROTATION_ENABLED: "true"
+  
+  # Disaster Recovery and Business Continuity
+  DR_AUTOMATION_ENABLED: "true"
+  DR_TESTING_ENABLED: "true"
+  DR_DOCUMENTATION_ENABLED: "true"
+  DR_TRAINING_ENABLED: "true"
+  
+  # Cost Management
+  COST_OPTIMIZATION_ENABLED: "true"
+  COST_ALERTING_ENABLED: "true"
+  COST_REPORTING_ENABLED: "true"
+  COST_FORECASTING_ENABLED: "true"
+  
+  # Operational Excellence
+  INCIDENT_MANAGEMENT_ENABLED: "true"
+  CHANGE_MANAGEMENT_ENABLED: "true"
+  RELEASE_MANAGEMENT_ENABLED: "true"
+  CAPACITY_PLANNING_ENABLED: "true" 
+kind: ConfigMap
+metadata:
+  name: quantum-portfolio-config
+  namespace: quantum-portfolio
+  labels:
+    app: quantum-portfolio-backend
+    environment: production
+data:
+  # Application Configuration
+  APP_NAME: "Quantum Portfolio Optimization"
+  APP_VERSION: "1.0.0"
+  ENVIRONMENT: "production"
+  
+  # Database Configuration
+  DATABASE_HOST: "quantum-portfolio-cluster-rds-main.cluster-xyz.us-west-2.rds.amazonaws.com"
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: "quantum_portfolio"
+  DATABASE_SSL_MODE: "require"
+  
+  # Redis Configuration
+  REDIS_HOST: "quantum-portfolio-cluster-redis.xyz.cache.amazonaws.com"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  REDIS_SSL: "true"
+  
+  # API Configuration
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  API_WORKERS: "4"
+  API_RELOAD: "false"
+  
+  # Security Configuration
+  CORS_ORIGINS: "https://quantumportfolio.com,https://www.quantumportfolio.com"
+  CORS_METHODS: "GET,POST,PUT,DELETE,OPTIONS"
+  CORS_HEADERS: "Content-Type,Authorization,X-Requested-With"
+  
+  # Quantum Computing Configuration
+  QUANTUM_BACKEND: "aer_simulator"
+  QUANTUM_SHOTS: "1000"
+  QUANTUM_MAX_QUBITS: "32"
+  
+  # Market Data Configuration
+  MARKET_DATA_PROVIDER: "yahoo_finance"
+  MARKET_DATA_CACHE_TTL: "300"
+  MARKET_DATA_UPDATE_INTERVAL: "60"
+  
+  # Logging Configuration
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"
+  LOG_FILE: "/var/log/quantum-portfolio/app.log"
+  
+  # Monitoring Configuration
+  METRICS_ENABLED: "true"
+  HEALTH_CHECK_ENABLED: "true"
+  PROFILING_ENABLED: "false"
+  
+  # Backup Configuration
+  BACKUP_ENABLED: "true"
+  BACKUP_RETENTION_DAYS: "30"
+  BACKUP_SCHEDULE: "0 2 * * *"
+  
+  # Performance Configuration
+  CONNECTION_POOL_SIZE: "20"
+  MAX_CONNECTIONS: "100"
+  CONNECTION_TIMEOUT: "30"
+  
+  # Cache Configuration
+  CACHE_TTL_MARKET_DATA: "300"
+  CACHE_TTL_QUANTUM_RESULTS: "3600"
+  CACHE_TTL_USER_SESSIONS: "86400"
+  CACHE_TTL_API_RESPONSES: "1800"
+  
+  # Rate Limiting
+  RATE_LIMIT_REQUESTS: "1000"
+  RATE_LIMIT_WINDOW: "3600"
+  
+  # Feature Flags
+  FEATURE_QUANTUM_OPTIMIZATION: "true"
+  FEATURE_ESG_SCORING: "true"
+  FEATURE_REAL_TIME_UPDATES: "true"
+  FEATURE_ADVANCED_ANALYTICS: "true"
+  
+  # External Services
+  IBM_QUANTUM_TOKEN: ""
+  ALPHA_VANTAGE_API_KEY: ""
+  YAHOO_FINANCE_ENABLED: "true"
+  
+  # Notification Configuration
+  EMAIL_ENABLED: "false"
+  SMS_ENABLED: "false"
+  SLACK_WEBHOOK_URL: ""
+  
+  # Compliance Configuration
+  AUDIT_LOGGING_ENABLED: "true"
+  DATA_RETENTION_DAYS: "2555"  # 7 years
+  GDPR_COMPLIANCE_ENABLED: "true"
+  
+  # Development/Testing Configuration
+  DEBUG_MODE: "false"
+  TESTING_MODE: "false"
+  MOCK_QUANTUM_COMPUTING: "false"
+  
+  # Kubernetes Configuration
+  POD_NAME: "$(POD_NAME)"
+  POD_NAMESPACE: "$(POD_NAMESPACE)"
+  NODE_NAME: "$(NODE_NAME)"
+  
+  # Service Discovery
+  SERVICE_NAME: "quantum-portfolio-backend"
+  SERVICE_PORT: "8000"
+  
+  # Load Balancer Configuration
+  LOAD_BALANCER_ANNOTATION: "service.beta.kubernetes.io/aws-load-balancer-type"
+  LOAD_BALANCER_TYPE: "nlb"
+  
+  # Auto Scaling Configuration
+  HPA_MIN_REPLICAS: "2"
+  HPA_MAX_REPLICAS: "10"
+  HPA_TARGET_CPU_UTILIZATION: "70"
+  HPA_TARGET_MEMORY_UTILIZATION: "80"
+  
+  # Resource Limits
+  CPU_REQUEST: "500m"
+  CPU_LIMIT: "1000m"
+  MEMORY_REQUEST: "1Gi"
+  MEMORY_LIMIT: "2Gi"
+  
+  # Storage Configuration
+  STORAGE_CLASS: "gp3"
+  STORAGE_SIZE: "10Gi"
+  
+  # Network Configuration
+  SERVICE_TYPE: "ClusterIP"
+  INGRESS_CLASS: "alb"
+  INGRESS_ANNOTATIONS: |
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-west-2:123456789012:certificate/xyz
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/healthcheck-port: '8000'
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+    alb.ingress.kubernetes.io/success-codes: '200,302'
+    alb.ingress.kubernetes.io/healthy-threshold-count: '2'
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: '2'
+    alb.ingress.kubernetes.io/timeout-seconds: '60'
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60
+    alb.ingress.kubernetes.io/tags: Environment=production,Project=quantum-portfolio
+    alb.ingress.kubernetes.io/group.name: quantum-portfolio
+    alb.ingress.kubernetes.io/group.order: '1'
+  
+  # Monitoring Configuration
+  PROMETHEUS_ENABLED: "true"
+  PROMETHEUS_PORT: "9090"
+  PROMETHEUS_PATH: "/metrics"
+  GRAFANA_ENABLED: "true"
+  GRAFANA_PORT: "3000"
+  
+  # Logging Configuration
+  ELASTICSEARCH_ENABLED: "true"
+  ELASTICSEARCH_HOST: "elasticsearch-master.logging.svc.cluster.local"
+  ELASTICSEARCH_PORT: "9200"
+  KIBANA_ENABLED: "true"
+  KIBANA_HOST: "kibana.logging.svc.cluster.local"
+  KIBANA_PORT: "5601"
+  
+  # Backup Configuration
+  S3_BACKUP_BUCKET: "quantum-portfolio-cluster-backups-production"
+  S3_DATA_BUCKET: "quantum-portfolio-cluster-data-production"
+  S3_LOGS_BUCKET: "quantum-portfolio-cluster-logs-production"
+  
+  # Disaster Recovery Configuration
+  DR_ENABLED: "true"
+  DR_REGION: "us-east-1"
+  DR_BACKUP_SCHEDULE: "0 3 * * *"
+  DR_RETENTION_DAYS: "90"
+  
+  # Security Configuration
+  POD_SECURITY_STANDARD: "restricted"
+  NETWORK_POLICY_ENABLED: "true"
+  RBAC_ENABLED: "true"
+  SECRETS_MANAGEMENT: "aws-secrets-manager"
+  
+  # Cost Optimization
+  SPOT_INSTANCES_ENABLED: "false"
+  AUTOSCALING_ENABLED: "true"
+  RESOURCE_OPTIMIZATION_ENABLED: "true"
+  
+  # Maintenance Configuration
+  MAINTENANCE_WINDOW_ENABLED: "true"
+  MAINTENANCE_WINDOW_START: "02:00"
+  MAINTENANCE_WINDOW_DURATION: "2h"
+  MAINTENANCE_TIMEZONE: "UTC"
+  
+  # Alerting Configuration
+  ALERTING_ENABLED: "true"
+  ALERT_EMAIL: "admin@quantumportfolio.com"
+  ALERT_SLACK_CHANNEL: "#quantum-portfolio-alerts"
+  ALERT_PAGERDUTY_SERVICE: "quantum-portfolio"
+  
+  # Performance Configuration
+  CONNECTION_POOLING_ENABLED: "true"
+  QUERY_CACHING_ENABLED: "true"
+  COMPRESSION_ENABLED: "true"
+  CDN_ENABLED: "true"
+  
+  # Compliance Configuration
+  SOC2_COMPLIANCE_ENABLED: "true"
+  HIPAA_COMPLIANCE_ENABLED: "false"
+  PCI_DSS_COMPLIANCE_ENABLED: "false"
+  ISO27001_COMPLIANCE_ENABLED: "true"
+  
+  # Development Configuration
+  HOT_RELOAD_ENABLED: "false"
+  DEBUGGER_ENABLED: "false"
+  PROFILING_ENABLED: "false"
+  TESTING_ENABLED: "false"
+  
+  # External Integrations
+  WEBHOOK_ENABLED: "true"
+  WEBHOOK_TIMEOUT: "30"
+  API_GATEWAY_ENABLED: "true"
+  LAMBDA_ENABLED: "true"
+  
+  # Quantum Computing Specific
+  QUANTUM_PROVIDER: "ibm"
+  QUANTUM_BACKEND_TYPE: "simulator"
+  QUANTUM_ERROR_MITIGATION: "true"
+  QUANTUM_OPTIMIZATION_LEVEL: "advanced"
+  QUANTUM_CIRCUIT_DEPTH_LIMIT: "100"
+  QUANTUM_SHOTS_PER_CIRCUIT: "1000"
+  QUANTUM_MAX_EXECUTION_TIME: "300"
+  
+  # Portfolio Optimization Specific
+  OPTIMIZATION_ALGORITHM: "quantum_annealing"
+  RISK_MODEL: "quantum_enhanced"
+  ESG_WEIGHTING_ENABLED: "true"
+  REAL_TIME_REBALANCING: "true"
+  PORTFOLIO_CONSTRAINTS: "budget,risk,esg"
+  
+  # Market Data Specific
+  MARKET_DATA_SOURCES: "yahoo_finance,alpha_vantage,quandl"
+  MARKET_DATA_FREQUENCY: "1m"
+  MARKET_DATA_HISTORY_DAYS: "252"
+  MARKET_DATA_CURRENCY: "USD"
+  
+  # User Management
+  USER_REGISTRATION_ENABLED: "true"
+  USER_VERIFICATION_REQUIRED: "true"
+  SESSION_TIMEOUT_MINUTES: "1440"
+  MAX_LOGIN_ATTEMPTS: "5"
+  
+  # API Rate Limiting
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_REQUESTS_PER_MINUTE: "100"
+  RATE_LIMIT_REQUESTS_PER_HOUR: "1000"
+  RATE_LIMIT_REQUESTS_PER_DAY: "10000"
+  
+  # Security Headers
+  SECURITY_HEADERS_ENABLED: "true"
+  HSTS_ENABLED: "true"
+  CSP_ENABLED: "true"
+  XSS_PROTECTION_ENABLED: "true"
+  
+  # SSL/TLS Configuration
+  SSL_ENABLED: "true"
+  SSL_CERTIFICATE_PATH: "/etc/ssl/certs/server.crt"
+  SSL_PRIVATE_KEY_PATH: "/etc/ssl/private/server.key"
+  SSL_CIPHERS: "ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256"
+  
+  # Database Connection Pool
+  DB_POOL_MIN_SIZE: "5"
+  DB_POOL_MAX_SIZE: "20"
+  DB_POOL_ACQUIRE_TIMEOUT: "30"
+  DB_POOL_TIMEOUT: "30"
+  
+  # Redis Connection Pool
+  REDIS_POOL_MIN_SIZE: "5"
+  REDIS_POOL_MAX_SIZE: "20"
+  REDIS_POOL_ACQUIRE_TIMEOUT: "30"
+  REDIS_POOL_TIMEOUT: "30"
+  
+  # Application Health Checks
+  HEALTH_CHECK_PATH: "/health"
+  HEALTH_CHECK_INTERVAL: "30"
+  HEALTH_CHECK_TIMEOUT: "10"
+  HEALTH_CHECK_FAILURE_THRESHOLD: "3"
+  HEALTH_CHECK_SUCCESS_THRESHOLD: "1"
+  
+  # Graceful Shutdown
+  GRACEFUL_SHUTDOWN_TIMEOUT: "30"
+  GRACEFUL_SHUTDOWN_ENABLED: "true"
+  
+  # Resource Management
+  GARBAGE_COLLECTION_ENABLED: "true"
+  MEMORY_PROFILING_ENABLED: "false"
+  CPU_PROFILING_ENABLED: "false"
+  
+  # External Service Timeouts
+  DATABASE_TIMEOUT: "30"
+  REDIS_TIMEOUT: "10"
+  HTTP_TIMEOUT: "30"
+  QUANTUM_TIMEOUT: "300"
+  
+  # Feature Toggles
+  FEATURE_QUANTUM_ML: "true"
+  FEATURE_ADVANCED_RISK_MODELS: "true"
+  FEATURE_REAL_TIME_ANALYTICS: "true"
+  FEATURE_PREDICTIVE_MODELING: "true"
+  FEATURE_ESG_INTEGRATION: "true"
+  FEATURE_CRYPTO_SUPPORT: "true"
+  FEATURE_ALTERNATIVE_INVESTMENTS: "false"
+  FEATURE_INSURANCE_LINKED_SECURITIES: "false"
+  
+  # Performance Monitoring
+  APM_ENABLED: "true"
+  APM_SERVICE_NAME: "quantum-portfolio-backend"
+  APM_ENVIRONMENT: "production"
+  APM_SERVER_URL: "https://apm.quantumportfolio.com"
+  
+  # Error Tracking
+  SENTRY_ENABLED: "true"
+  SENTRY_DSN: "https://xyz@sentry.quantumportfolio.com/123"
+  SENTRY_ENVIRONMENT: "production"
+  
+  # Business Intelligence
+  BI_ENABLED: "true"
+  BI_DASHBOARD_URL: "https://bi.quantumportfolio.com"
+  BI_DATA_WAREHOUSE_ENABLED: "true"
+  
+  # Machine Learning
+  ML_ENABLED: "true"
+  ML_MODEL_SERVING_ENABLED: "true"
+  ML_AUTO_ML_ENABLED: "false"
+  ML_FEATURE_STORE_ENABLED: "true"
+  
+  # Data Pipeline
+  DATA_PIPELINE_ENABLED: "true"
+  ETL_ENABLED: "true"
+  STREAMING_ENABLED: "true"
+  BATCH_PROCESSING_ENABLED: "true"
+  
+  # Compliance and Governance
+  DATA_GOVERNANCE_ENABLED: "true"
+  DATA_LINEAGE_ENABLED: "true"
+  DATA_CATALOG_ENABLED: "true"
+  DATA_QUALITY_MONITORING: "true"
+  
+  # Security and Access Control
+  RBAC_ENABLED: "true"
+  SSO_ENABLED: "true"
+  MFA_ENABLED: "true"
+  API_KEY_ROTATION_ENABLED: "true"
+  
+  # Disaster Recovery and Business Continuity
+  DR_AUTOMATION_ENABLED: "true"
+  DR_TESTING_ENABLED: "true"
+  DR_DOCUMENTATION_ENABLED: "true"
+  DR_TRAINING_ENABLED: "true"
+  
+  # Cost Management
+  COST_OPTIMIZATION_ENABLED: "true"
+  COST_ALERTING_ENABLED: "true"
+  COST_REPORTING_ENABLED: "true"
+  COST_FORECASTING_ENABLED: "true"
+  
+  # Operational Excellence
+  INCIDENT_MANAGEMENT_ENABLED: "true"
+  CHANGE_MANAGEMENT_ENABLED: "true"
+  RELEASE_MANAGEMENT_ENABLED: "true"
+  CAPACITY_PLANNING_ENABLED: "true" 

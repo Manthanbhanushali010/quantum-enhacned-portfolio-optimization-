@@ -1,0 +1,1005 @@
+name: Quantum Portfolio CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'quantum-portfolio-backend/**'
+      - 'quantum-portfolio-frontend/**'
+      - '.github/workflows/**'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'quantum-portfolio-backend/**'
+      - 'quantum-portfolio-frontend/**'
+  release:
+    types: [ published ]
+
+env:
+  AWS_REGION: us-west-2
+  EKS_CLUSTER_NAME: quantum-portfolio-cluster
+  ECR_REPOSITORY_BACKEND: quantum-portfolio-backend
+  ECR_REPOSITORY_FRONTEND: quantum-portfolio-frontend
+  ECR_REPOSITORY_WORKER: quantum-portfolio-worker
+  DOCKER_BUILDKIT: 1
+
+jobs:
+  # Security and Code Quality Checks
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+    
+    - name: Upload Trivy scan results to GitHub Security tab
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: 'trivy-results.sarif'
+    
+    - name: Run Bandit security linter
+      run: |
+        pip install bandit
+        bandit -r quantum-portfolio-backend/ -f json -o bandit-report.json
+        bandit -r quantum-portfolio-backend/ -f txt -o bandit-report.txt
+    
+    - name: Upload Bandit results
+      uses: actions/upload-artifact@v4
+      with:
+        name: bandit-security-report
+        path: bandit-report.*
+
+  # Backend Testing and Quality
+  backend-test:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    needs: security-scan
+    strategy:
+      matrix:
+        python-version: [3.9, 3.10, 3.11]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Cache pip dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('quantum-portfolio-backend/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-${{ matrix.python-version }}-
+    
+    - name: Install dependencies
+      run: |
+        cd quantum-portfolio-backend
+        pip install -r requirements.txt
+        pip install -r requirements-dev.txt
+    
+    - name: Run linting
+      run: |
+        cd quantum-portfolio-backend
+        flake8 app/ tests/ --max-line-length=100 --extend-ignore=E203,W503
+        black --check app/ tests/
+        isort --check-only app/ tests/
+        mypy app/
+    
+    - name: Run unit tests
+      run: |
+        cd quantum-portfolio-backend
+        pytest tests/unit/ -v --cov=app --cov-report=xml --cov-report=html
+    
+    - name: Run integration tests
+      run: |
+        cd quantum-portfolio-backend
+        pytest tests/integration/ -v --cov=app --cov-report=xml --cov-report=html
+    
+    - name: Run quantum algorithm tests
+      run: |
+        cd quantum-portfolio-backend
+        python test_simple_quantum.py
+    
+    - name: Upload coverage reports
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage-reports-${{ matrix.python-version }}
+        path: quantum-portfolio-backend/htmlcov/
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: quantum-portfolio-backend/coverage.xml
+        flags: backend-${{ matrix.python-version }}
+        name: backend-coverage-${{ matrix.python-version }}
+
+  # Frontend Testing and Quality
+  frontend-test:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+    needs: security-scan
+    strategy:
+      matrix:
+        node-version: [18, 20]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+        cache-dependency-path: quantum-portfolio-frontend/package-lock.json
+    
+    - name: Install dependencies
+      run: |
+        cd quantum-portfolio-frontend
+        npm ci
+    
+    - name: Run linting
+      run: |
+        cd quantum-portfolio-frontend
+        npm run lint
+        npm run type-check
+    
+    - name: Run unit tests
+      run: |
+        cd quantum-portfolio-frontend
+        npm run test:unit -- --coverage
+    
+    - name: Run integration tests
+      run: |
+        cd quantum-portfolio-frontend
+        npm run test:integration
+    
+    - name: Build application
+      run: |
+        cd quantum-portfolio-frontend
+        npm run build
+    
+    - name: Upload test results
+      uses: actions/upload-artifact@v4
+      with:
+        name: frontend-test-results-${{ matrix.node-version }}
+        path: quantum-portfolio-frontend/coverage/
+
+  # Build and Push Docker Images
+  build-images:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-test]
+    if: github.event_name == 'push' || github.event_name == 'release'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v2
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Build and push backend image
+      uses: docker/build-push-action@v5
+      with:
+        context: ./quantum-portfolio-backend
+        file: ./quantum-portfolio-backend/Dockerfile
+        push: true
+        tags: |
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+        build-args: |
+          BUILDKIT_INLINE_CACHE=1
+    
+    - name: Build and push frontend image
+      uses: docker/build-push-action@v5
+      with:
+        context: ./quantum-portfolio-frontend
+        file: ./quantum-portfolio-frontend/Dockerfile
+        push: true
+        tags: |
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:${{ github.sha }}
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+        build-args: |
+          BUILDKIT_INLINE_CACHE=1
+    
+    - name: Build and push worker image
+      uses: docker/build-push-action@v5
+      with:
+        context: ./quantum-portfolio-backend
+        file: ./quantum-portfolio-backend/Dockerfile.worker
+        push: true
+        tags: |
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_WORKER }}:${{ github.sha }}
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_WORKER }}:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+        build-args: |
+          BUILDKIT_INLINE_CACHE=1
+
+  # Infrastructure Deployment
+  deploy-infrastructure:
+    name: Deploy Infrastructure
+    runs-on: ubuntu-latest
+    needs: build-images
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    environment: production
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: "1.5.0"
+    
+    - name: Terraform Init
+      run: |
+        cd quantum-portfolio-backend/terraform
+        terraform init
+    
+    - name: Terraform Plan
+      run: |
+        cd quantum-portfolio-backend/terraform
+        terraform plan -var="database_password=${{ secrets.DATABASE_PASSWORD }}" -out=tfplan
+      env:
+        TF_VAR_database_password: ${{ secrets.DATABASE_PASSWORD }}
+    
+    - name: Terraform Apply
+      run: |
+        cd quantum-portfolio-backend/terraform
+        terraform apply -auto-approve tfplan
+      env:
+        TF_VAR_database_password: ${{ secrets.DATABASE_PASSWORD }}
+
+  # Application Deployment
+  deploy-application:
+    name: Deploy Application
+    runs-on: ubuntu-latest
+    needs: deploy-infrastructure
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    environment: production
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Update kubeconfig
+      run: aws eks update-kubeconfig --region ${{ env.AWS_REGION }} --name ${{ env.EKS_CLUSTER_NAME }}
+    
+    - name: Deploy to EKS
+      run: |
+        # Update image tags in Kubernetes manifests
+        sed -i "s|quantum-portfolio-backend:latest|${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}|g" kubernetes/deployment.yaml
+        sed -i "s|quantum-portfolio-frontend:latest|${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:${{ github.sha }}|g" kubernetes/deployment.yaml
+        sed -i "s|quantum-portfolio-worker:latest|${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_WORKER }}:${{ github.sha }}|g" kubernetes/deployment.yaml
+        
+        # Apply Kubernetes manifests
+        kubectl apply -f kubernetes/namespace.yaml
+        kubectl apply -f kubernetes/configmap.yaml
+        kubectl apply -f kubernetes/secrets.yaml
+        kubectl apply -f kubernetes/deployment.yaml
+        kubectl apply -f kubernetes/service.yaml
+        kubectl apply -f kubernetes/ingress.yaml
+        kubectl apply -f kubernetes/hpa.yaml
+    
+    - name: Wait for deployment
+      run: |
+        kubectl rollout status deployment/quantum-portfolio-backend -n quantum-portfolio --timeout=300s
+        kubectl rollout status deployment/quantum-portfolio-frontend -n quantum-portfolio --timeout=300s
+        kubectl rollout status deployment/quantum-portfolio-worker -n quantum-portfolio --timeout=300s
+    
+    - name: Run smoke tests
+      run: |
+        # Wait for services to be ready
+        sleep 30
+        
+        # Test backend health
+        curl -f https://api.quantumportfolio.com/health || exit 1
+        
+        # Test frontend
+        curl -f https://quantumportfolio.com || exit 1
+
+  # Monitoring and Alerting
+  monitoring-setup:
+    name: Setup Monitoring
+    runs-on: ubuntu-latest
+    needs: deploy-application
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Update kubeconfig
+      run: aws eks update-kubeconfig --region ${{ env.AWS_REGION }} --name ${{ env.EKS_CLUSTER_NAME }}
+    
+    - name: Deploy Prometheus
+      run: |
+        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+        helm repo update
+        helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+          --namespace monitoring \
+          --create-namespace \
+          --values kubernetes/monitoring/prometheus-values.yaml
+    
+    - name: Deploy Grafana
+      run: |
+        helm repo add grafana https://grafana.github.io/helm-charts
+        helm repo update
+        helm upgrade --install grafana grafana/grafana \
+          --namespace monitoring \
+          --values kubernetes/monitoring/grafana-values.yaml
+    
+    - name: Deploy ELK Stack
+      run: |
+        helm repo add elastic https://helm.elastic.co
+        helm repo update
+        helm upgrade --install elasticsearch elastic/elasticsearch \
+          --namespace logging \
+          --create-namespace \
+          --values kubernetes/logging/elasticsearch-values.yaml
+        
+        helm upgrade --install kibana elastic/kibana \
+          --namespace logging \
+          --values kubernetes/logging/kibana-values.yaml
+        
+        helm upgrade --install filebeat elastic/filebeat \
+          --namespace logging \
+          --values kubernetes/logging/filebeat-values.yaml
+
+  # Performance Testing
+  performance-test:
+    name: Performance Testing
+    runs-on: ubuntu-latest
+    needs: deploy-application
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install dependencies
+      run: |
+        pip install locust
+        pip install requests
+    
+    - name: Run load tests
+      run: |
+        cd quantum-portfolio-backend/tests/performance
+        locust -f locustfile.py --host=https://api.quantumportfolio.com --users=100 --spawn-rate=10 --run-time=5m --headless
+    
+    - name: Upload performance results
+      uses: actions/upload-artifact@v4
+      with:
+        name: performance-test-results
+        path: quantum-portfolio-backend/tests/performance/results/
+
+  # Security Testing
+  security-test:
+    name: Security Testing
+    runs-on: ubuntu-latest
+    needs: deploy-application
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Run OWASP ZAP security scan
+      uses: zaproxy/action-full-scan@v0.8.0
+      with:
+        target: 'https://api.quantumportfolio.com'
+        rules_file_name: '.zap/rules.tsv'
+        cmd_options: '-a'
+    
+    - name: Upload ZAP results
+      uses: actions/upload-artifact@v4
+      with:
+        name: zap-security-results
+        path: zap-report.html
+
+  # Notification
+  notify:
+    name: Send Notifications
+    runs-on: ubuntu-latest
+    needs: [deploy-application, performance-test, security-test]
+    if: always()
+    
+    steps:
+    - name: Notify Slack
+      uses: 8398a7/action-slack@v3
+      with:
+        status: ${{ job.status }}
+        channel: '#quantum-portfolio-deployments'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+        text: |
+          Quantum Portfolio deployment ${{ job.status }}
+          Commit: ${{ github.sha }}
+          Branch: ${{ github.ref }}
+          Environment: Production
+    
+    - name: Send email notification
+      run: |
+        echo "Deployment ${{ job.status }} for Quantum Portfolio" | mail -s "Quantum Portfolio Deployment" ${{ secrets.NOTIFICATION_EMAIL }}
+      if: ${{ job.status == 'failure' }}
+
+  # Cleanup
+  cleanup:
+    name: Cleanup
+    runs-on: ubuntu-latest
+    needs: [deploy-application, performance-test, security-test]
+    if: always() && (github.ref == 'refs/heads/main' || github.event_name == 'release')
+    
+    steps:
+    - name: Cleanup old Docker images
+      run: |
+        docker system prune -f
+        docker image prune -f --filter "until=24h"
+    
+    - name: Cleanup old artifacts
+      run: |
+        # Keep only last 10 artifacts
+        gh api repos/${{ github.repository }}/actions/artifacts --paginate | jq '.artifacts | sort_by(.created_at) | reverse | .[10:] | .[].id' | xargs -I {} gh api repos/${{ github.repository }}/actions/artifacts/{} -X DELETE 
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'quantum-portfolio-backend/**'
+      - 'quantum-portfolio-frontend/**'
+      - '.github/workflows/**'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'quantum-portfolio-backend/**'
+      - 'quantum-portfolio-frontend/**'
+  release:
+    types: [ published ]
+
+env:
+  AWS_REGION: us-west-2
+  EKS_CLUSTER_NAME: quantum-portfolio-cluster
+  ECR_REPOSITORY_BACKEND: quantum-portfolio-backend
+  ECR_REPOSITORY_FRONTEND: quantum-portfolio-frontend
+  ECR_REPOSITORY_WORKER: quantum-portfolio-worker
+  DOCKER_BUILDKIT: 1
+
+jobs:
+  # Security and Code Quality Checks
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+    
+    - name: Upload Trivy scan results to GitHub Security tab
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: 'trivy-results.sarif'
+    
+    - name: Run Bandit security linter
+      run: |
+        pip install bandit
+        bandit -r quantum-portfolio-backend/ -f json -o bandit-report.json
+        bandit -r quantum-portfolio-backend/ -f txt -o bandit-report.txt
+    
+    - name: Upload Bandit results
+      uses: actions/upload-artifact@v4
+      with:
+        name: bandit-security-report
+        path: bandit-report.*
+
+  # Backend Testing and Quality
+  backend-test:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    needs: security-scan
+    strategy:
+      matrix:
+        python-version: [3.9, 3.10, 3.11]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Cache pip dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('quantum-portfolio-backend/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-${{ matrix.python-version }}-
+    
+    - name: Install dependencies
+      run: |
+        cd quantum-portfolio-backend
+        pip install -r requirements.txt
+        pip install -r requirements-dev.txt
+    
+    - name: Run linting
+      run: |
+        cd quantum-portfolio-backend
+        flake8 app/ tests/ --max-line-length=100 --extend-ignore=E203,W503
+        black --check app/ tests/
+        isort --check-only app/ tests/
+        mypy app/
+    
+    - name: Run unit tests
+      run: |
+        cd quantum-portfolio-backend
+        pytest tests/unit/ -v --cov=app --cov-report=xml --cov-report=html
+    
+    - name: Run integration tests
+      run: |
+        cd quantum-portfolio-backend
+        pytest tests/integration/ -v --cov=app --cov-report=xml --cov-report=html
+    
+    - name: Run quantum algorithm tests
+      run: |
+        cd quantum-portfolio-backend
+        python test_simple_quantum.py
+    
+    - name: Upload coverage reports
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage-reports-${{ matrix.python-version }}
+        path: quantum-portfolio-backend/htmlcov/
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: quantum-portfolio-backend/coverage.xml
+        flags: backend-${{ matrix.python-version }}
+        name: backend-coverage-${{ matrix.python-version }}
+
+  # Frontend Testing and Quality
+  frontend-test:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+    needs: security-scan
+    strategy:
+      matrix:
+        node-version: [18, 20]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+        cache-dependency-path: quantum-portfolio-frontend/package-lock.json
+    
+    - name: Install dependencies
+      run: |
+        cd quantum-portfolio-frontend
+        npm ci
+    
+    - name: Run linting
+      run: |
+        cd quantum-portfolio-frontend
+        npm run lint
+        npm run type-check
+    
+    - name: Run unit tests
+      run: |
+        cd quantum-portfolio-frontend
+        npm run test:unit -- --coverage
+    
+    - name: Run integration tests
+      run: |
+        cd quantum-portfolio-frontend
+        npm run test:integration
+    
+    - name: Build application
+      run: |
+        cd quantum-portfolio-frontend
+        npm run build
+    
+    - name: Upload test results
+      uses: actions/upload-artifact@v4
+      with:
+        name: frontend-test-results-${{ matrix.node-version }}
+        path: quantum-portfolio-frontend/coverage/
+
+  # Build and Push Docker Images
+  build-images:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-test]
+    if: github.event_name == 'push' || github.event_name == 'release'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v2
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Build and push backend image
+      uses: docker/build-push-action@v5
+      with:
+        context: ./quantum-portfolio-backend
+        file: ./quantum-portfolio-backend/Dockerfile
+        push: true
+        tags: |
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+        build-args: |
+          BUILDKIT_INLINE_CACHE=1
+    
+    - name: Build and push frontend image
+      uses: docker/build-push-action@v5
+      with:
+        context: ./quantum-portfolio-frontend
+        file: ./quantum-portfolio-frontend/Dockerfile
+        push: true
+        tags: |
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:${{ github.sha }}
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+        build-args: |
+          BUILDKIT_INLINE_CACHE=1
+    
+    - name: Build and push worker image
+      uses: docker/build-push-action@v5
+      with:
+        context: ./quantum-portfolio-backend
+        file: ./quantum-portfolio-backend/Dockerfile.worker
+        push: true
+        tags: |
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_WORKER }}:${{ github.sha }}
+          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_WORKER }}:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+        build-args: |
+          BUILDKIT_INLINE_CACHE=1
+
+  # Infrastructure Deployment
+  deploy-infrastructure:
+    name: Deploy Infrastructure
+    runs-on: ubuntu-latest
+    needs: build-images
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    environment: production
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: "1.5.0"
+    
+    - name: Terraform Init
+      run: |
+        cd quantum-portfolio-backend/terraform
+        terraform init
+    
+    - name: Terraform Plan
+      run: |
+        cd quantum-portfolio-backend/terraform
+        terraform plan -var="database_password=${{ secrets.DATABASE_PASSWORD }}" -out=tfplan
+      env:
+        TF_VAR_database_password: ${{ secrets.DATABASE_PASSWORD }}
+    
+    - name: Terraform Apply
+      run: |
+        cd quantum-portfolio-backend/terraform
+        terraform apply -auto-approve tfplan
+      env:
+        TF_VAR_database_password: ${{ secrets.DATABASE_PASSWORD }}
+
+  # Application Deployment
+  deploy-application:
+    name: Deploy Application
+    runs-on: ubuntu-latest
+    needs: deploy-infrastructure
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    environment: production
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Update kubeconfig
+      run: aws eks update-kubeconfig --region ${{ env.AWS_REGION }} --name ${{ env.EKS_CLUSTER_NAME }}
+    
+    - name: Deploy to EKS
+      run: |
+        # Update image tags in Kubernetes manifests
+        sed -i "s|quantum-portfolio-backend:latest|${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}|g" kubernetes/deployment.yaml
+        sed -i "s|quantum-portfolio-frontend:latest|${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:${{ github.sha }}|g" kubernetes/deployment.yaml
+        sed -i "s|quantum-portfolio-worker:latest|${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_WORKER }}:${{ github.sha }}|g" kubernetes/deployment.yaml
+        
+        # Apply Kubernetes manifests
+        kubectl apply -f kubernetes/namespace.yaml
+        kubectl apply -f kubernetes/configmap.yaml
+        kubectl apply -f kubernetes/secrets.yaml
+        kubectl apply -f kubernetes/deployment.yaml
+        kubectl apply -f kubernetes/service.yaml
+        kubectl apply -f kubernetes/ingress.yaml
+        kubectl apply -f kubernetes/hpa.yaml
+    
+    - name: Wait for deployment
+      run: |
+        kubectl rollout status deployment/quantum-portfolio-backend -n quantum-portfolio --timeout=300s
+        kubectl rollout status deployment/quantum-portfolio-frontend -n quantum-portfolio --timeout=300s
+        kubectl rollout status deployment/quantum-portfolio-worker -n quantum-portfolio --timeout=300s
+    
+    - name: Run smoke tests
+      run: |
+        # Wait for services to be ready
+        sleep 30
+        
+        # Test backend health
+        curl -f https://api.quantumportfolio.com/health || exit 1
+        
+        # Test frontend
+        curl -f https://quantumportfolio.com || exit 1
+
+  # Monitoring and Alerting
+  monitoring-setup:
+    name: Setup Monitoring
+    runs-on: ubuntu-latest
+    needs: deploy-application
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Update kubeconfig
+      run: aws eks update-kubeconfig --region ${{ env.AWS_REGION }} --name ${{ env.EKS_CLUSTER_NAME }}
+    
+    - name: Deploy Prometheus
+      run: |
+        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+        helm repo update
+        helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+          --namespace monitoring \
+          --create-namespace \
+          --values kubernetes/monitoring/prometheus-values.yaml
+    
+    - name: Deploy Grafana
+      run: |
+        helm repo add grafana https://grafana.github.io/helm-charts
+        helm repo update
+        helm upgrade --install grafana grafana/grafana \
+          --namespace monitoring \
+          --values kubernetes/monitoring/grafana-values.yaml
+    
+    - name: Deploy ELK Stack
+      run: |
+        helm repo add elastic https://helm.elastic.co
+        helm repo update
+        helm upgrade --install elasticsearch elastic/elasticsearch \
+          --namespace logging \
+          --create-namespace \
+          --values kubernetes/logging/elasticsearch-values.yaml
+        
+        helm upgrade --install kibana elastic/kibana \
+          --namespace logging \
+          --values kubernetes/logging/kibana-values.yaml
+        
+        helm upgrade --install filebeat elastic/filebeat \
+          --namespace logging \
+          --values kubernetes/logging/filebeat-values.yaml
+
+  # Performance Testing
+  performance-test:
+    name: Performance Testing
+    runs-on: ubuntu-latest
+    needs: deploy-application
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install dependencies
+      run: |
+        pip install locust
+        pip install requests
+    
+    - name: Run load tests
+      run: |
+        cd quantum-portfolio-backend/tests/performance
+        locust -f locustfile.py --host=https://api.quantumportfolio.com --users=100 --spawn-rate=10 --run-time=5m --headless
+    
+    - name: Upload performance results
+      uses: actions/upload-artifact@v4
+      with:
+        name: performance-test-results
+        path: quantum-portfolio-backend/tests/performance/results/
+
+  # Security Testing
+  security-test:
+    name: Security Testing
+    runs-on: ubuntu-latest
+    needs: deploy-application
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Run OWASP ZAP security scan
+      uses: zaproxy/action-full-scan@v0.8.0
+      with:
+        target: 'https://api.quantumportfolio.com'
+        rules_file_name: '.zap/rules.tsv'
+        cmd_options: '-a'
+    
+    - name: Upload ZAP results
+      uses: actions/upload-artifact@v4
+      with:
+        name: zap-security-results
+        path: zap-report.html
+
+  # Notification
+  notify:
+    name: Send Notifications
+    runs-on: ubuntu-latest
+    needs: [deploy-application, performance-test, security-test]
+    if: always()
+    
+    steps:
+    - name: Notify Slack
+      uses: 8398a7/action-slack@v3
+      with:
+        status: ${{ job.status }}
+        channel: '#quantum-portfolio-deployments'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+        text: |
+          Quantum Portfolio deployment ${{ job.status }}
+          Commit: ${{ github.sha }}
+          Branch: ${{ github.ref }}
+          Environment: Production
+    
+    - name: Send email notification
+      run: |
+        echo "Deployment ${{ job.status }} for Quantum Portfolio" | mail -s "Quantum Portfolio Deployment" ${{ secrets.NOTIFICATION_EMAIL }}
+      if: ${{ job.status == 'failure' }}
+
+  # Cleanup
+  cleanup:
+    name: Cleanup
+    runs-on: ubuntu-latest
+    needs: [deploy-application, performance-test, security-test]
+    if: always() && (github.ref == 'refs/heads/main' || github.event_name == 'release')
+    
+    steps:
+    - name: Cleanup old Docker images
+      run: |
+        docker system prune -f
+        docker image prune -f --filter "until=24h"
+    
+    - name: Cleanup old artifacts
+      run: |
+        # Keep only last 10 artifacts
+        gh api repos/${{ github.repository }}/actions/artifacts --paginate | jq '.artifacts | sort_by(.created_at) | reverse | .[10:] | .[].id' | xargs -I {} gh api repos/${{ github.repository }}/actions/artifacts/{} -X DELETE 
