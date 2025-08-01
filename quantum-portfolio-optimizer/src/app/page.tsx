@@ -1,233 +1,292 @@
-'use client';
+'use client'
 
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Zap, Cpu, BarChart3, Settings, Activity, TrendingUp, Target } from 'lucide-react';
-import QuantumStatus from '@/components/QuantumStatus';
-import OptimizationControls from '@/components/OptimizationControls';
-import PortfolioAllocation from '@/components/PortfolioAllocation';
-import QuantumCircuit from '@/components/QuantumCircuit';
-import ProgressTracker from '@/components/ProgressTracker';
-import MetricsDisplay from '@/components/MetricsDisplay';
-import QuantumCircuitDiagram from '@/components/QuantumCircuitDiagram';
-import PortfolioAllocationChart from '@/components/PortfolioAllocationChart';
-import RiskReturnScatterPlot from '@/components/RiskReturnScatterPlot';
-import CorrelationHeatmap from '@/components/CorrelationHeatmap';
+import { useState, useEffect } from 'react'
+import { motion } from 'framer-motion'
+import { 
+  Brain, 
+  TrendingUp, 
+  Shield, 
+  Zap, 
+  BarChart3, 
+  Target,
+  Play,
+  Users,
+  Globe,
+  Award
+} from 'lucide-react'
+
+import QuantumStatus from '@/components/QuantumStatus'
+import OptimizationControls from '@/components/OptimizationControls'
+import PortfolioAllocation from '@/components/PortfolioAllocation'
+import QuantumCircuit from '@/components/QuantumCircuit'
+import ProgressTracker from '@/components/ProgressTracker'
+import MetricsDisplay from '@/components/MetricsDisplay'
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [isDemoMode, setIsDemoMode] = useState(true)
+  const [isLoading, setIsLoading] = useState(true)
 
-  const tabs = [
-    { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-    { id: 'quantum', label: 'Quantum Status', icon: Cpu },
-    { id: 'controls', label: 'Controls', icon: Settings },
-    { id: 'portfolio', label: 'Portfolio', icon: TrendingUp },
-    { id: 'circuit', label: 'Circuit', icon: Zap },
-    { id: 'progress', label: 'Progress', icon: Activity },
-    { id: 'advanced-circuit', label: 'Advanced Circuit', icon: Zap },
-    { id: 'allocation-chart', label: 'Allocation Chart', icon: TrendingUp },
-    { id: 'risk-return', label: 'Risk-Return', icon: Target },
-    { id: 'correlation', label: 'Correlation', icon: TrendingUp },
-  ];
+  useEffect(() => {
+    // Simulate loading time
+    const timer = setTimeout(() => {
+      setIsLoading(false)
+    }, 2000)
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'dashboard':
-        return (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <QuantumStatus />
-              <OptimizationControls />
-            </div>
-            <MetricsDisplay />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <PortfolioAllocation />
-              <ProgressTracker />
-            </div>
+    return () => clearTimeout(timer)
+  }, [])
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.5 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="text-center"
+        >
+          <div className="relative">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+              className="w-16 h-16 border-4 border-purple-500 border-t-transparent rounded-full mx-auto mb-4"
+            />
+            <Brain className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-purple-500" />
           </div>
-        );
-      case 'quantum':
-        return <QuantumStatus />;
-      case 'controls':
-        return <OptimizationControls />;
-      case 'portfolio':
-        return <PortfolioAllocation />;
-      case 'circuit':
-        return <QuantumCircuit />;
-      case 'progress':
-        return <ProgressTracker />;
-      case 'advanced-circuit':
-        return <QuantumCircuitDiagram />;
-      case 'allocation-chart':
-        return <PortfolioAllocationChart />;
-      case 'risk-return':
-        return <RiskReturnScatterPlot />;
-      case 'correlation':
-        return <CorrelationHeatmap />;
-      default:
-        return <MetricsDisplay />;
-    }
-  };
+          <h1 className="text-2xl font-bold text-white mb-2">Quantum Portfolio Optimization</h1>
+          <p className="text-gray-300">Initializing quantum algorithms...</p>
+        </motion.div>
+      </div>
+    )
+  }
 
   return (
-    <div className="min-h-screen bg-gray-950">
-      {/* Quantum-inspired background effects */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-0 left-0 w-96 h-96 bg-gradient-to-r from-blue-500/10 to-purple-500/10 rounded-full blur-3xl quantum-pulse"></div>
-        <div className="absolute top-1/2 right-0 w-80 h-80 bg-gradient-to-r from-pink-500/10 to-red-500/10 rounded-full blur-3xl quantum-pulse" style={{ animationDelay: '2s' }}></div>
-        <div className="absolute bottom-0 left-1/2 w-64 h-64 bg-gradient-to-r from-cyan-500/10 to-blue-500/10 rounded-full blur-2xl quantum-pulse" style={{ animationDelay: '4s' }}></div>
-      </div>
-
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
       {/* Header */}
-      <header className="relative z-10 bg-gray-900/50 backdrop-blur-sm border-b border-gray-800">
+      <header className="bg-black/20 backdrop-blur-sm border-b border-purple-500/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600">
-                <Zap className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-white">Quantum Portfolio Optimizer</h1>
-                <p className="text-sm text-gray-400">Advanced AI-powered portfolio optimization</p>
-              </div>
+          <div className="flex justify-between items-center py-4">
+            <div className="flex items-center space-x-3">
+              <Brain className="w-8 h-8 text-purple-500" />
+              <h1 className="text-xl font-bold text-white">Quantum Portfolio Optimizer</h1>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="hidden md:flex items-center gap-2 text-sm text-gray-400">
-                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-                <span>Quantum System Online</span>
-              </div>
-              <div className="text-sm text-gray-400">
-                {new Date().toLocaleDateString('en-US', { 
-                  weekday: 'long', 
-                  year: 'numeric', 
-                  month: 'long', 
-                  day: 'numeric' 
-                })}
-              </div>
+            
+            <div className="flex items-center space-x-4">
+              {isDemoMode && (
+                <div className="flex items-center space-x-2 bg-purple-500/20 px-3 py-1 rounded-full">
+                  <Play className="w-4 h-4 text-purple-400" />
+                  <span className="text-sm text-purple-300">Demo Mode</span>
+                </div>
+              )}
+              
+              <button
+                onClick={() => setIsDemoMode(!isDemoMode)}
+                className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg transition-colors"
+              >
+                {isDemoMode ? 'Switch to Live' : 'Switch to Demo'}
+              </button>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Navigation Tabs */}
-      <nav className="relative z-10 bg-gray-900/30 backdrop-blur-sm border-b border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex space-x-8 overflow-x-auto">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <motion.button
-                  key={tab.id}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-all duration-300 ${
-                    activeTab === tab.id
-                      ? 'border-blue-500 text-blue-400'
-                      : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {tab.label}
-                </motion.button>
-              );
-            })}
-          </div>
-        </div>
-      </nav>
-
-      {/* Main Content */}
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          {renderContent()}
-        </motion.div>
-      </main>
-
-      {/* Footer */}
-      <footer className="relative z-10 bg-gray-900/50 backdrop-blur-sm border-t border-gray-800 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-400">
-              © 2024 Quantum Portfolio Optimizer. Powered by quantum computing algorithms.
-            </div>
-            <div className="flex items-center gap-4 text-sm text-gray-400">
-              <span>Version 1.0.0</span>
-              <span>•</span>
-              <span>Quantum Enhanced</span>
-            </div>
-          </div>
-        </div>
-      </footer>
-    </div>
-  );
-}
-
-                })}
+      {/* Hero Section */}
+      <section className="py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <h2 className="text-4xl md:text-6xl font-bold text-white mb-6">
+              The Future of
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">
+                {" "}Portfolio Optimization
+              </span>
+            </h2>
+            <p className="text-xl text-gray-300 mb-8 max-w-3xl mx-auto">
+              Leverage the power of quantum computing to achieve superior portfolio performance 
+              with advanced risk management and real-time optimization.
+            </p>
+            
+            <div className="flex flex-wrap justify-center gap-4 mb-12">
+              <div className="flex items-center space-x-2 bg-purple-500/20 px-4 py-2 rounded-lg">
+                <Zap className="w-5 h-5 text-purple-400" />
+                <span className="text-purple-300">Quantum Algorithms</span>
+              </div>
+              <div className="flex items-center space-x-2 bg-blue-500/20 px-4 py-2 rounded-lg">
+                <Shield className="w-5 h-5 text-blue-400" />
+                <span className="text-blue-300">Risk Management</span>
+              </div>
+              <div className="flex items-center space-x-2 bg-green-500/20 px-4 py-2 rounded-lg">
+                <TrendingUp className="w-5 h-5 text-green-400" />
+                <span className="text-green-300">Real-time Analytics</span>
               </div>
             </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Features Grid */}
+      <section className="py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
+              className="bg-black/20 backdrop-blur-sm border border-purple-500/20 rounded-xl p-6"
+            >
+              <Brain className="w-12 h-12 text-purple-500 mb-4" />
+              <h3 className="text-xl font-semibold text-white mb-2">Quantum Computing</h3>
+              <p className="text-gray-300">
+                Advanced quantum algorithms for portfolio optimization and risk assessment.
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+              className="bg-black/20 backdrop-blur-sm border border-purple-500/20 rounded-xl p-6"
+            >
+              <BarChart3 className="w-12 h-12 text-blue-500 mb-4" />
+              <h3 className="text-xl font-semibold text-white mb-2">Real-time Analytics</h3>
+              <p className="text-gray-300">
+                Live portfolio monitoring with advanced data visualizations and insights.
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.3 }}
+              className="bg-black/20 backdrop-blur-sm border border-purple-500/20 rounded-xl p-6"
+            >
+              <Shield className="w-12 h-12 text-green-500 mb-4" />
+              <h3 className="text-xl font-semibold text-white mb-2">Enterprise Security</h3>
+              <p className="text-gray-300">
+                Bank-grade security with OAuth 2.0, encryption, and compliance features.
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.4 }}
+              className="bg-black/20 backdrop-blur-sm border border-purple-500/20 rounded-xl p-6"
+            >
+              <Target className="w-12 h-12 text-pink-500 mb-4" />
+              <h3 className="text-xl font-semibold text-white mb-2">Smart Optimization</h3>
+              <p className="text-gray-300">
+                AI-powered portfolio optimization with multiple strategies and constraints.
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.5 }}
+              className="bg-black/20 backdrop-blur-sm border border-purple-500/20 rounded-xl p-6"
+            >
+              <Globe className="w-12 h-12 text-yellow-500 mb-4" />
+              <h3 className="text-xl font-semibold text-white mb-2">Global Markets</h3>
+              <p className="text-gray-300">
+                Access to global market data with real-time feeds and analysis.
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.6 }}
+              className="bg-black/20 backdrop-blur-sm border border-purple-500/20 rounded-xl p-6"
+            >
+              <Award className="w-12 h-12 text-indigo-500 mb-4" />
+              <h3 className="text-xl font-semibold text-white mb-2">Performance Tracking</h3>
+              <p className="text-gray-300">
+                Comprehensive performance metrics and benchmarking capabilities.
+              </p>
+            </motion.div>
           </div>
         </div>
-      </header>
+      </section>
 
-      {/* Navigation Tabs */}
-      <nav className="relative z-10 bg-gray-900/30 backdrop-blur-sm border-b border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex space-x-8 overflow-x-auto">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <motion.button
-                  key={tab.id}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-all duration-300 ${
-                    activeTab === tab.id
-                      ? 'border-blue-500 text-blue-400'
-                      : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {tab.label}
-                </motion.button>
-              );
-            })}
+      {/* Main Dashboard */}
+      <section className="py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.7 }}
+            className="text-center mb-12"
+          >
+            <h2 className="text-3xl font-bold text-white mb-4">Live Dashboard</h2>
+            <p className="text-gray-300">
+              Experience the power of quantum-enhanced portfolio optimization in real-time
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            {/* Quantum Status */}
+            <div className="lg:col-span-1">
+              <QuantumStatus />
+            </div>
+
+            {/* Optimization Controls */}
+            <div className="lg:col-span-2">
+              <OptimizationControls />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            {/* Portfolio Allocation */}
+            <div>
+              <PortfolioAllocation />
+            </div>
+
+            {/* Quantum Circuit */}
+            <div>
+              <QuantumCircuit />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            {/* Progress Tracker */}
+            <div>
+              <ProgressTracker />
+            </div>
+
+            {/* Metrics Display */}
+            <div>
+              <MetricsDisplay />
+            </div>
           </div>
         </div>
-      </nav>
-
-      {/* Main Content */}
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          {renderContent()}
-        </motion.div>
-      </main>
+      </section>
 
       {/* Footer */}
-      <footer className="relative z-10 bg-gray-900/50 backdrop-blur-sm border-t border-gray-800 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-400">
-              © 2024 Quantum Portfolio Optimizer. Powered by quantum computing algorithms.
+      <footer className="bg-black/20 border-t border-purple-500/20 py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <div className="flex justify-center items-center space-x-2 mb-4">
+              <Brain className="w-6 h-6 text-purple-500" />
+              <span className="text-white font-semibold">Quantum Portfolio Optimizer</span>
             </div>
-            <div className="flex items-center gap-4 text-sm text-gray-400">
-              <span>Version 1.0.0</span>
+            <p className="text-gray-400 mb-4">
+              The future of portfolio optimization powered by quantum computing
+            </p>
+            <div className="flex justify-center space-x-6 text-sm text-gray-400">
+              <span>© 2024 Quantum Portfolio Optimization</span>
               <span>•</span>
-              <span>Quantum Enhanced</span>
+              <span>Privacy Policy</span>
+              <span>•</span>
+              <span>Terms of Service</span>
+              <span>•</span>
+              <span>Documentation</span>
             </div>
           </div>
         </div>
       </footer>
     </div>
-  );
+  )
 }
